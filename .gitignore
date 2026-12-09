@@ -1,0 +1,4 @@
+# Chave de assinatura do app: nunca publicar
+*.jks
+*.keystore
+android/build/
