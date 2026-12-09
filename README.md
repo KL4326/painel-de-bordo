@@ -2,14 +2,15 @@
 
 Painel para deixar o celular no suporte, ao lado do notebook, enquanto você trabalha.
 Mostra de relance o relógio, o expediente (com almoço e saída prevista), um ciclo de foco,
-lembretes de pausa ativa e de água, e a lista de tarefas.
+lembretes de pausa ativa e de água, a lista de tarefas e o histórico dos dias anteriores.
 
 ## Como usar
 - **No navegador / iPhone:** abra o link do GitHub Pages deste repositório. No Safari, toque em
   *Compartilhar → Adicionar à Tela de Início* para usar como app em tela cheia. Funciona sem internet depois da primeira vez.
 - **Android:** instale o `PainelDeBordo.apk` (gerado por `android/build.sh`), ou use o link como acima.
 
-Os dados (tarefas, copos, ciclos) ficam salvos só no aparelho de cada pessoa.
+Os dados (tarefas, copos, ciclos, histórico) ficam salvos só no aparelho de cada pessoa, sem login.
+Para levar para outro aparelho, use **Histórico → Backup**: gera um texto para copiar e colar no outro.
 
 ## Estrutura
 | Arquivo | O que é |

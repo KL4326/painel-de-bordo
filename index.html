@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Painel">
 <title>Painel de Bordo</title>
-<meta name="claude:search" content="Painel ambiente para deixar o celular no suporte ao lado do notebook enquanto se trabalha. Mostra relógio grande, ciclo de foco com anel de progresso, lembretes de movimento com exercícios rápidos, botões para iniciar e finalizar o expediente e marcar o almoço, contador de água com lembrete de beber, botão para marcar tarefas concluídas durante o foco, uma aba de tarefas com lista para criar, lembrar e marcar como feitas e o progresso do dia, semana e ano. Visual preto com verde-menta, pensado para tela OLED, como um painel de instrumentos ou modo ambiente.">
+<meta name="claude:search" content="Painel ambiente para deixar o celular no suporte ao lado do notebook enquanto se trabalha. Mostra relógio grande, ciclo de foco com anel de progresso, lembretes de movimento com exercícios rápidos, botões para iniciar e finalizar o expediente e marcar o almoço, histórico dos dias anteriores com horas e tarefas feitas, backup em texto, contador de água com lembrete de beber, botão para marcar tarefas concluídas durante o foco, uma aba de tarefas com lista para criar, lembrar e marcar como feitas e o progresso do dia, semana e ano. Visual preto com verde-menta, pensado para tela OLED, como um painel de instrumentos ou modo ambiente.">
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:"Space Grotesk";src:url(fonts/grotesk.woff2) format("woff2");font-weight:700}
@@ -101,6 +101,28 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
 .x{background:none;border:0;color:var(--dim);width:44px;padding:0;font-size:20px;flex:none}
 .empty{color:var(--dim);padding:14px 0}
 #pick .card{max-height:85vh;overflow:auto}
+#hv{position:fixed;inset:0;background:var(--bg);display:none;overflow:auto;padding:clamp(14px,3.5vw,36px)}
+#hv.on{display:block}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:18px 0}
+.sum div{background:#0c0c0c;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sum b{display:block;font:700 clamp(22px,4vw,30px)/1.1 "Space Grotesk",sans-serif;font-variant-numeric:tabular-nums}
+.chart{display:grid;gap:6px;margin:8px 0 6px}
+.cr{display:grid;grid-template-columns:5.2em 1fr 3.6em;gap:10px;align-items:center;font-size:13px;color:var(--dim)}
+.cr i{display:block;height:10px;background:#141414;border-radius:5px;overflow:hidden}
+.cr b{display:block;height:100%;background:var(--ink);border-radius:5px}
+.cr b.ok{background:var(--mint)}
+.cr span:last-child{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.day{border-top:1px solid var(--line);padding:14px 0}
+.day h3{margin:0 0 4px;font-size:18px}
+.day h3::first-letter{text-transform:uppercase}
+.day p{margin:0;color:var(--dim);font-size:15px}
+.day p b{color:var(--ink);font-weight:600}
+.day ul{margin:8px 0 0;padding-left:1.2em;font-size:15px}
+.day summary{cursor:pointer;color:var(--ink);font-size:14px;margin-top:8px;min-height:32px;display:flex;align-items:center}
+.bk{margin:26px 0 40px;border-top:1px solid var(--line);padding-top:16px}
+.bk textarea{width:100%;min-height:110px;font:13px/1.4 ui-monospace,monospace;background:#111;color:var(--ink);border:1px solid #333;border-radius:10px;padding:10px;margin-top:8px}
+.bk p{color:var(--dim);font-size:14px;margin:6px 0}
+#bkMsg{color:var(--mint);font-size:14px;min-height:1.2em}
 .pk{width:100%;text-align:left;font-weight:400;font-size:16px;padding:10px 14px;min-height:48px;overflow-wrap:anywhere}
 #pick{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;place-items:center;padding:16px}
 #pick.on{display:grid}
@@ -159,13 +181,30 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
     </div>
   </section>
 </div>
-<div id="tools"><button id="bTasks">Tarefas</button><button id="bFull">Tela cheia</button><button id="bCfg">Ajustes</button></div>
+<div id="tools"><button id="bTasks">Tarefas</button><button id="bHist">Histórico</button><button id="bFull">Tela cheia</button><button id="bCfg">Ajustes</button></div>
 <div id="dimmer"></div>
 <section id="tv" aria-label="Tarefas"><div class="in">
   <div class="tvh"><h1 class="h">Tarefas</h1><button id="tvBack">Voltar ao painel</button></div>
   <form id="tvForm"><input id="tvIn" placeholder="Nova tarefa…" autocomplete="off" maxlength="140" aria-label="Nova tarefa"><button class="p" type="submit">Adicionar</button></form>
   <div class="sec" id="secTodo"></div><ul class="tl" id="tlTodo"></ul>
   <div class="sec" id="secDone"></div><ul class="tl" id="tlDone"></ul>
+</div></section>
+<section id="hv" aria-label="Histórico"><div class="in">
+  <div class="tvh"><h1 class="h">Histórico</h1><button id="hvBack">Voltar ao painel</button></div>
+  <div class="sum" id="hvSum"></div>
+  <div class="sec"><span>Horas trabalhadas · últimos 14 dias</span></div>
+  <div class="chart" id="hvChart"></div>
+  <div id="hvDays"></div>
+  <div class="bk">
+    <div class="h" style="font-size:20px">Backup</div>
+    <p>Os dados ficam só neste aparelho. Para levar para outro celular ou guardar uma cópia, copie o texto abaixo e cole onde quiser (WhatsApp, notas, e-mail).</p>
+    <div class="btns"><button id="bkShow">Gerar backup</button><button id="bkCopy" class="hide">Copiar</button></div>
+    <textarea id="bkOut" class="hide" readonly aria-label="Texto do backup"></textarea>
+    <p style="margin-top:16px">Para restaurar, cole aqui um backup. Isso substitui os dados deste aparelho.</p>
+    <textarea id="bkIn" aria-label="Colar backup" placeholder="Cole o backup aqui"></textarea>
+    <div class="btns"><button id="bkLoad">Restaurar</button></div>
+    <div id="bkMsg"></div>
+  </div>
 </div></section>
 <div id="tsheet"><form class="card" id="tsForm">
   <div class="h" style="font-size:22px">Que horas você começou?</div>
@@ -201,7 +240,11 @@ let day=store.get('day',{});
 const newDay=()=>({d:today(),cups:0,cycles:0,mins:0,moves:0,tasks:0,lastCup:Date.now(),work:{start:0,end:0,lunchAt:0,lunchMs:0}});
 if(day.d!==today())day=newDay();
 day.tasks=day.tasks||0;day.lastCup=day.lastCup||Date.now();
-const saveDay=()=>store.set('day',day);
+let hist=store.get('hist',{});if(!hist||typeof hist!=='object')hist={};
+function saveHist(){const [y,m,d]=day.d.split('-').map(Number);
+  hist[day.d]={ts:+new Date(y,m-1,d),seen:Date.now(),work:Object.assign({},day.work),cycles:day.cycles,mins:day.mins,moves:day.moves,cups:day.cups,tasks:day.tasks,done:(day.done||[]).slice()};
+  store.set('hist',hist)}
+const saveDay=()=>{store.set('day',day);saveHist()};
 day.work=day.work||{start:0,end:0,lunchAt:0,lunchMs:0};
 const W=()=>day.work;
 const wStatus=()=>{const w=W();return !w.start?'idle':w.end?'done':w.lunchAt?'lunch':'working'};
@@ -292,8 +335,10 @@ const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const isToday=ts=>{const a=new Date(ts),b=new Date();return a.toDateString()===b.toDateString()};
 let lastDone=[];
 function countDone(){day.tasks++;if(f.phase==='focus'&&!f.paused){f.tasks=(f.tasks||0)+1;flashUntil=Date.now()+2500;store.set('focus',f)}saveDay();renderTasks()}
-function complete(id){const t=list.find(x=>x.id===id);if(!t||t.done)return;t.done=true;t.doneAt=Date.now();saveList();countDone();lastDone.push(id);renderTasks();focusUI()}
-function reopen(id){const t=list.find(x=>x.id===id);if(!t||!t.done)return;if(isToday(t.doneAt))day.tasks=Math.max(0,day.tasks-1);t.done=false;t.doneAt=0;saveList();saveDay();renderTasks();focusUI()}
+const OTHER='Outra tarefa (fora da lista)';
+const dropDone=title=>{day.done=day.done||[];const i=day.done.lastIndexOf(title);if(i>=0)day.done.splice(i,1)};
+function complete(id){const t=list.find(x=>x.id===id);if(!t||t.done)return;t.done=true;t.doneAt=Date.now();saveList();(day.done=day.done||[]).push(t.t);countDone();lastDone.push(id);renderTasks();focusUI()}
+function reopen(id){const t=list.find(x=>x.id===id);if(!t||!t.done)return;if(isToday(t.doneAt)){day.tasks=Math.max(0,day.tasks-1);dropDone(t.t)}t.done=false;t.doneAt=0;saveList();saveDay();renderTasks();focusUI()}
 function renderTasks(){
   const todo=list.filter(t=>!t.done),doneT=list.filter(t=>t.done&&isToday(t.doneAt)),old=list.filter(t=>t.done&&!isToday(t.doneAt));
   const row=(t)=>`<li class="${t.done?'d':''}" data-id="${esc(t.id)}"><button class="ck" data-a="ck" aria-label="${t.done?'Desmarcar':'Marcar como feita'}">✓</button><span>${esc(t.t)}</span><button class="x" data-a="del" aria-label="Apagar">×</button></li>`;
@@ -309,13 +354,42 @@ function listClick(e){const b=e.target.closest('button');if(!b)return;const id=b
 $('tlTodo').addEventListener('click',listClick);$('tlDone').addEventListener('click',listClick);
 $('secDone').addEventListener('click',e=>{if(e.target.id==='clr'){list=list.filter(t=>!t.done||isToday(t.doneAt));saveList();renderTasks()}});
 $('tvForm').addEventListener('submit',e=>{e.preventDefault();const v=$('tvIn').value.trim();if(!v)return;list.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),t:v,done:false,at:Date.now()});saveList();$('tvIn').value='';renderTasks()});
-function route(){$('tv').classList.toggle('on',location.hash==='#tarefas');if(location.hash==='#tarefas')renderTasks()}
+const dWorked=(e,live)=>{const w=e.work||{};if(!w.start)return 0;const end=w.end||(live?Date.now():(w.lunchAt||e.seen));return Math.max(0,end-w.start-(w.lunchMs||0)-(w.lunchAt&&!w.end&&live?Date.now()-w.lunchAt:0))};
+function renderHist(){
+  saveHist();
+  const days=Object.entries(hist).map(([k,e])=>Object.assign({k},e)).sort((a,b)=>b.ts-a.ts);
+  const now=new Date(),mon=new Date(now);mon.setHours(0,0,0,0);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+  const wk=days.filter(e=>e.ts>=+mon);
+  const sumW=wk.reduce((a,e)=>a+dWorked(e,e.k===day.d),0),sumT=wk.reduce((a,e)=>a+(e.tasks||0),0),sumC=wk.reduce((a,e)=>a+(e.cycles||0),0);
+  const worked=days.filter(e=>dWorked(e,e.k===day.d)>0),avg=worked.length?worked.reduce((a,e)=>a+dWorked(e,e.k===day.d),0)/worked.length:0;
+  $('hvSum').innerHTML=`<div><span class="lab">Esta semana</span><b>${hm(sumW)}</b></div><div><span class="lab">Tarefas na semana</span><b>${sumT}</b></div><div><span class="lab">Ciclos de foco</span><b>${sumC}</b></div><div><span class="lab">Média por dia</span><b>${hm(avg)}</b></div>`;
+  const rows=[];for(let i=13;i>=0;i--){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-i);const k=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();const e=hist[k];const ms=e?dWorked(e,k===day.d):0;
+    rows.push(`<div class="cr"><span>${d.toLocaleDateString('pt-BR',{weekday:'short'}).replace('.','')} ${pad(d.getDate())}/${pad(d.getMonth()+1)}</span><i><b class="${ms>=plannedMs()?'ok':''}" style="width:${Math.min(100,ms/plannedMs()*100).toFixed(1)}%"></b></i><span>${ms?hm(ms):'—'}</span></div>`)}
+  $('hvChart').innerHTML=rows.reverse().join('');
+  $('hvDays').innerHTML=days.length?days.map(e=>{const w=e.work||{},live=e.k===day.d,ms=dWorked(e,live);
+    const title=live?'Hoje':new Date(e.ts).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+    const jor=w.start?`<b>${clockOf(w.start)}</b> às <b>${w.end?clockOf(w.end):live?'agora':'?'}</b> · <b>${hm(ms)}</b> trabalhadas${w.lunchMs?` · almoço ${hm(w.lunchMs)}`:''}${!w.end&&!live?' · não finalizado':''}`:'Expediente não iniciado';
+    const done=e.done||[];
+    return `<div class="day"><h3 class="h">${esc(title)}</h3><p>${jor}</p><p><b>${e.tasks||0}</b> tarefa${e.tasks===1?'':'s'} · <b>${e.cycles||0}</b> ciclo${e.cycles===1?'':'s'} (${hm((e.mins||0)*60000)} de foco) · <b>${e.cups||0}</b> copo${e.cups===1?'':'s'} · <b>${e.moves||0}</b> pausa${e.moves===1?'':'s'} ativa${e.moves===1?'':'s'}</p>${done.length?`<details><summary>Ver tarefas feitas (${done.length})</summary><ul>${done.map(t=>`<li>${esc(t)}</li>`).join('')}</ul></details>`:''}</div>`}).join(''):'<p class="empty">O histórico começa hoje. Cada dia de uso aparece aqui.</p>';
+}
+function route(){const h=location.hash;$('tv').classList.toggle('on',h==='#tarefas');$('hv').classList.toggle('on',h==='#historico');if(h==='#tarefas')renderTasks();if(h==='#historico')renderHist()}
+$('bHist').onclick=()=>{location.hash='historico'};
+$('hvBack').onclick=()=>{location.hash='painel'};
+const KEYS=['cfg','day','focus','nextMove','tasks','hist'];
+$('bkShow').onclick=()=>{saveHist();const o={app:'painel-de-bordo',v:1,at:Date.now()};KEYS.forEach(k=>o[k]=store.get(k,null));
+  $('bkOut').value=JSON.stringify(o);$('bkOut').classList.remove('hide');$('bkCopy').classList.remove('hide');$('bkOut').select();$('bkMsg').textContent=''};
+$('bkCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('bkOut').value);$('bkMsg').textContent='Backup copiado.'}catch(e){$('bkOut').select();$('bkMsg').textContent='Selecionei o texto: segure e toque em Copiar.'}};
+let bkArm=false;
+$('bkLoad').onclick=()=>{let o;try{o=JSON.parse($('bkIn').value.trim())}catch(e){$('bkMsg').textContent='Esse texto não é um backup válido.';return}
+  if(!o||o.app!=='painel-de-bordo'){$('bkMsg').textContent='Esse texto não é um backup do Painel de Bordo.';return}
+  if(!bkArm){bkArm=true;$('bkLoad').textContent='Confirmar: substituir dados';$('bkMsg').textContent='Toque de novo para confirmar.';return}
+  KEYS.forEach(k=>{if(o[k]!==null&&o[k]!==undefined)store.set(k,o[k])});location.hash='painel';location.reload()};
 const openTasks=()=>{location.hash='tarefas'};
 $('bTasks').onclick=openTasks;$('next').onclick=openTasks;
 $('tvBack').onclick=()=>{location.hash='painel'};
 window.addEventListener('hashchange',route);
 $('pkList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;complete(b.dataset.id);$('pick').classList.remove('on')});
-$('pkOther').onclick=()=>{countDone();lastDone.push(null);$('pick').classList.remove('on');focusUI()};
+$('pkOther').onclick=()=>{(day.done=day.done||[]).push(OTHER);countDone();lastDone.push(null);$('pick').classList.remove('on');focusUI()};
 $('pkCancel').onclick=()=>$('pick').classList.remove('on');
 let moveAlert=false;
 function moveUI(){
@@ -350,10 +424,10 @@ $('fReset').onclick=()=>{f={phase:'idle',end:0,left:cfg.focus*60};store.set('foc
 $('wPlus').onclick=()=>{day.cups++;day.lastCup=Date.now();saveDay();cups();waterUI()};
 $('wMinus').onclick=()=>{day.cups=Math.max(0,day.cups-1);saveDay();cups();waterUI()};
 $('tDone').onclick=()=>{const todo=list.filter(t=>!t.done);
-  if(!todo.length){countDone();lastDone.push(null);focusUI();return}
+  if(!todo.length){(day.done=day.done||[]).push(OTHER);countDone();lastDone.push(null);focusUI();return}
   $('pkList').innerHTML=todo.map(t=>`<button class="pk" data-id="${esc(t.id)}">${esc(t.t)}</button>`).join('');$('pick').classList.add('on')};
 $('tUndo').onclick=()=>{if(!f.tasks)return;const id=lastDone.pop();const t=id&&list.find(x=>x.id===id);
-  if(t&&t.done){t.done=false;t.doneAt=0;saveList();renderTasks()}
+  if(t&&t.done){t.done=false;t.doneAt=0;saveList();dropDone(t.t);renderTasks()}else if(!id)dropDone(OTHER);
   f.tasks--;day.tasks=Math.max(0,day.tasks-1);saveDay();store.set('focus',f);renderTasks();focusUI()};
 $('bFull').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){$('bFull').textContent='Indisponível'}};
 const ids={cFocus:'focus',cBreak:'brk',cMove:'move',cLunch:'lunch',cWater:'water',cWEvery:'wEvery',cStart:'start',cEnd:'end'};
@@ -371,7 +445,7 @@ function tick(){
   if(now.getMinutes()!==lastMin){
     lastMin=now.getMinutes();
     $('date').textContent=now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-    bars(now);
+    bars(now);saveHist();
     const off=matchMedia('(prefers-reduced-motion:reduce)').matches?0:4;
     $('wrap').style.transform=`translate(${(Math.random()*2-1)*off}px,${(Math.random()*2-1)*off}px)`;
     const h=now.getHours(),ws=wStatus();$('dimmer').style.opacity=(ws==='done'||(ws==='idle'&&(h>=cfg.end||h<cfg.start)))?.35:0;
