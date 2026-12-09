@@ -3,6 +3,9 @@ package br.painel.bordo;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
@@ -23,6 +26,18 @@ public class MainActivity extends Activity {
             if (v == null) return;
             long[] p = {0, 200, 100, 200};
             v.vibrate(p, -1);
+        }
+
+        // Alerta de pausa: toca o som de notificação do celular e vibra mais forte.
+        @JavascriptInterface
+        public void alert() {
+            try {
+                Uri u = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+                Ringtone r = RingtoneManager.getRingtone(getApplicationContext(), u);
+                if (r != null) r.play();
+            } catch (Exception e) { }
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null) v.vibrate(new long[]{0, 400, 200, 400, 200, 400}, -1);
         }
     }
 

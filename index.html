@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Painel">
 <title>Painel de Bordo</title>
-<meta name="claude:search" content="Painel ambiente para deixar o celular no suporte ao lado do notebook enquanto se trabalha. Mostra relógio grande, ciclo de foco com anel de progresso, lembretes de movimento com exercícios rápidos, botões para iniciar e finalizar o expediente e marcar o almoço, histórico dos dias anteriores com horas e tarefas feitas, backup em texto, contador de água com lembrete de beber, botão para marcar tarefas concluídas durante o foco, uma aba de tarefas com lista para criar, lembrar e marcar como feitas e o progresso do dia, semana e ano. Visual preto com verde-menta, pensado para tela OLED, como um painel de instrumentos ou modo ambiente.">
+<meta name="claude:search" content="Painel ambiente para deixar o celular no suporte ao lado do notebook enquanto se trabalha. Mostra relógio grande, ciclo de foco com anel de progresso, lembretes de movimento com exercícios rápidos, botões para iniciar e finalizar o expediente e marcar o almoço, alertas em tela cheia com som e vibração nas pausas, histórico dos dias anteriores com horas e tarefas feitas, backup em texto, contador de água com lembrete de beber, botão para marcar tarefas concluídas durante o foco, uma aba de tarefas com lista para criar, lembrar e marcar como feitas e o progresso do dia, semana e ano. Visual preto com verde-menta, pensado para tela OLED, como um painel de instrumentos ou modo ambiente.">
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:"Space Grotesk";src:url(fonts/grotesk.woff2) format("woff2");font-weight:700}
@@ -64,6 +64,18 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
 #water.go #cups i{border-color:#1d3b2a}#water.go #cups i.on{background:#000;border-color:#000}
 #water.go button{background:#000;color:var(--mint);border-color:#000}
 .hide{display:none!important}
+#al{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:20px;background:rgba(0,0,0,.7)}
+#al.on{display:grid}
+#alC{width:min(580px,100%);background:var(--mint);color:#000;border-radius:26px;padding:clamp(22px,4vw,38px);animation:pulse 1.6s ease-out infinite}
+#alC.y{background:var(--alert)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(184,245,208,.6)}100%{box-shadow:0 0 0 44px rgba(184,245,208,0)}}
+#alKind{font-size:15px;font-weight:600;color:#1d3b2a}
+#alT{font-size:clamp(32px,6.5vw,56px);line-height:1.05;margin:6px 0 8px}
+#alS{font-size:clamp(16px,2.4vw,20px);color:#1d3b2a}
+#alB{margin-top:20px;gap:10px}
+#alB button{background:#000;color:#fff;border-color:#000;min-height:54px;font-size:16px;padding:0 22px}
+#alB button.s{background:transparent;color:#000;border:1.5px solid #000}
+@media(prefers-reduced-motion:reduce){#alC{animation:none}}
 #tools{position:fixed;z-index:5;left:0;top:0;bottom:0;width:84px;display:flex;flex-direction:column;justify-content:center;gap:8px;padding:10px 8px;background:#070707;border-right:1px solid var(--line)}
 #tools button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:64px;padding:6px 2px;font-size:12px;font-weight:600;color:#d8d8d4;background:#121212;border-color:#262626}
 #tools button:active{background:#1d1d1d}
@@ -210,6 +222,9 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
     <div id="bkMsg"></div>
   </div>
 </div></section>
+<div id="al" role="alertdialog" aria-live="assertive" aria-labelledby="alT"><div id="alC">
+  <div id="alKind"></div><div id="alT" class="h"></div><div id="alS"></div><div class="btns" id="alB"></div>
+</div></div>
 <div id="tsheet"><form class="card" id="tsForm">
   <div class="h" style="font-size:22px">Que horas você começou?</div>
   <input id="tsIn" type="time" required aria-label="Horário de início">
@@ -266,7 +281,22 @@ const exercises=[
 let exIdx=Math.floor(Math.random()*exercises.length);
 const pad=n=>String(n).padStart(2,'0');
 const mmss=s=>pad(Math.floor(s/60))+':'+pad(Math.floor(s%60));
-function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,a.currentTime);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+.6);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+.6)}catch(e){}try{window.AndroidApp?AndroidApp.vibrate():navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+let actx=null;const AC=window.AudioContext||window.webkitAudioContext;
+function audio(){try{if(!actx&&AC)actx=new AC();if(actx&&actx.state==='suspended')actx.resume()}catch(e){}return actx}
+document.addEventListener('pointerdown',audio);
+function beep(){
+  if(window.AndroidApp&&typeof AndroidApp.alert==='function'){try{AndroidApp.alert();return}catch(e){}}
+  const a=audio();if(a){try{[[0,660],[.22,880],[.44,1175]].forEach(([t,fq])=>{const o=a.createOscillator(),g=a.createGain(),st=a.currentTime+t;o.frequency.value=fq;g.gain.setValueAtTime(.0001,st);g.gain.exponentialRampToValueAtTime(.45,st+.02);g.gain.exponentialRampToValueAtTime(.0001,st+.4);o.connect(g).connect(a.destination);o.start(st);o.stop(st+.45)})}catch(e){}}
+  try{window.AndroidApp?AndroidApp.vibrate():navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}
+}
+let alQ=[],alCur=null,alTimer=0;
+function alert2(x){if(alCur&&alCur.k===x.k){alCur=x;renderAl();return}alQ=alQ.filter(y=>y.k!==x.k);alQ.push(x);if(!alCur)nextAl()}
+function nextAl(){clearInterval(alTimer);alCur=alQ.shift()||null;if(!alCur){$('al').classList.remove('on');return}
+  renderAl();beep();let n=0;alTimer=setInterval(()=>{if(++n>=6)clearInterval(alTimer);else beep()},10000)}
+function renderAl(){$('al').classList.add('on');$('alC').classList.toggle('y',!!alCur.y);$('alKind').textContent=alCur.kind;$('alT').textContent=alCur.t;$('alS').textContent=alCur.s;
+  $('alB').innerHTML=alCur.b.map((x,i)=>`<button data-i="${i}" class="${x[2]||''}">${String(x[0]).replace(/[&<>"]/g,'')}</button>`).join('')}
+function dropAl(k){alQ=alQ.filter(y=>y.k!==k);if(alCur&&alCur.k===k)nextAl()}
+$('alB').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!alCur)return;const fn=alCur.b[+b.dataset.i][1];nextAl();if(fn)fn()});
 function bars(now){
   const s=new Date(now);s.setHours(cfg.start,0,0,0);const e=new Date(now);e.setHours(cfg.end,0,0,0);
   const st=wStatus();
@@ -292,10 +322,12 @@ function focusUI(){
   if(f.phase!=='idle'&&!f.paused&&left<=0){
     if(f.phase==='focus'){day.cycles++;day.mins+=cfg.focus;saveDay();f={phase:'break',end:Date.now()+cfg.brk*60000,left:cfg.brk*60,done:f.tasks||0}}
     else f={phase:'focus',end:Date.now()+cfg.focus*60000,left:cfg.focus*60};
-    store.set('focus',f);beep();
+    store.set('focus',f);
+    if(f.phase==='break')alert2({k:'focus',y:1,kind:'Ciclo de foco concluído',t:`Pausa de ${cfg.brk} min`,s:'Levanta, bebe água e descansa a vista.',b:[['Bebi água',()=>$('wPlus').click()],['OK',null,'s']]});
+    else alert2({k:'focus',kind:'A pausa acabou',t:'De volta ao foco',s:`Mais ${cfg.focus} min. Bora!`,b:[['OK']]});
   }
 }
-let flashUntil=0,waterAlert=false;
+let flashUntil=0,waterAlert=false,waterSnooze=0;
 $('tsClose').onclick=()=>$('tsheet').classList.remove('on');
 $('tsForm').addEventListener('submit',e=>{e.preventDefault();const [hh,mm]=$('tsIn').value.split(':').map(Number);if(isNaN(hh))return;
   const t=new Date();t.setHours(hh,mm,0,0);const ts=+t,now=Date.now(),w=W();
@@ -328,8 +360,9 @@ function waterUI(){
   const inBreak=f.phase==='break'&&!f.paused,breakStart=f.end-cfg.brk*60000;
   const dueBreak=inBreak&&day.lastCup<breakStart-5*60000;
   const ws=wStatus(),dueTimer=(ws==='working'||(ws==='idle'&&h>=cfg.start&&h<cfg.end))&&now-day.lastCup>cfg.wEvery*60000;
-  const due=dueBreak||dueTimer;
-  if(due&&!waterAlert)beep();waterAlert=due;
+  const due=(dueBreak||dueTimer)&&now>waterSnooze;
+  if(due&&!waterAlert)alert2({k:'water',kind:'Hidratação',t:'Hora de beber água',s:`${day.cups} de ${cfg.water} copos hoje.`,b:[['+ 1 copo',()=>$('wPlus').click()],['Daqui a 15 min',()=>{waterSnooze=Date.now()+15*60000;waterUI()},'s']]});
+  if(!due)dropAl('water');waterAlert=due;
   $('water').classList.toggle('go',due);
   $('wLab').textContent=due?'Hora de beber água':`Água hoje · ${day.cups} de ${cfg.water}`;
 }
@@ -398,24 +431,26 @@ $('pkCancel').onclick=()=>$('pick').classList.remove('on');
 let moveAlert=false;
 function moveUI(){
   const ws=wStatus(),m=$('move');
-  if(ws==='lunch'||ws==='done'){m.classList.remove('go');$('mvBtns').innerHTML='';$('mvLab').textContent='Pausa ativa';$('mvTitle').textContent=ws==='lunch'?'Bom almoço':'Expediente encerrado';$('mvSub').textContent=`${day.moves} pausa${day.moves===1?'':'s'} ativa${day.moves===1?'':'s'} hoje`;return}
+  if(ws==='lunch'||ws==='done'){dropAl('move');moveAlert=false;m.classList.remove('go');$('mvBtns').innerHTML='';$('mvLab').textContent='Pausa ativa';$('mvTitle').textContent=ws==='lunch'?'Bom almoço':'Expediente encerrado';$('mvSub').textContent=`${day.moves} pausa${day.moves===1?'':'s'} ativa${day.moves===1?'':'s'} hoje`;return}
   const left=(nextMove-Date.now())/1000;
   if(left<=0){
-    if(!moveAlert){moveAlert=true;beep()}
+    if(!moveAlert){moveAlert=true;const [t0,s0]=exercises[exIdx];alert2({k:'move',kind:'Pausa ativa',t:t0,s:s0,b:[['Feito',moveDone],['Outro exercício',moveSkip,'s'],['+10 min',()=>setNext(10),'s']]})}
     const [t,s]=exercises[exIdx];m.classList.add('go');
     $('mvLab').textContent='Hora de mexer!';$('mvTitle').textContent=t;$('mvSub').textContent=s;
     if(!$('mvDone'))$('mvBtns').innerHTML='<button id="mvDone">Feito</button><button id="mvSkip">Outro</button><button id="mvLater">+10 min</button>';
   }else{
-    moveAlert=false;m.classList.remove('go');$('mvBtns').innerHTML='';
+    if(moveAlert)dropAl('move');moveAlert=false;m.classList.remove('go');$('mvBtns').innerHTML='';
     $('mvLab').textContent='Próxima pausa ativa';
     $('mvTitle').textContent='em '+(left>=60?Math.ceil(left/60)+' min':Math.ceil(left)+' s');
     $('mvSub').textContent=`${day.moves} pausa${day.moves===1?'':'s'} ativa${day.moves===1?'':'s'} hoje · próxima: ${exercises[exIdx][0].toLowerCase()}`;
   }
 }
+function moveDone(){day.moves++;saveDay();exIdx=(exIdx+1)%exercises.length;setNext(cfg.move)}
+function moveSkip(){exIdx=(exIdx+1)%exercises.length;moveAlert=false;$('mvBtns').innerHTML='';moveUI()}
 function setNext(min){nextMove=Date.now()+min*60000;store.set('nextMove',nextMove);moveUI()}
 $('mvBtns').addEventListener('click',e=>{
-  if(e.target.id==='mvDone'){day.moves++;saveDay();exIdx=(exIdx+1)%exercises.length;setNext(cfg.move)}
-  if(e.target.id==='mvSkip'){exIdx=(exIdx+1)%exercises.length;moveAlert=true;$('mvBtns').innerHTML='';moveUI()}
+  if(e.target.id==='mvDone')moveDone();
+  if(e.target.id==='mvSkip')moveSkip();
   if(e.target.id==='mvLater')setNext(10);
 });
 $('fStart').onclick=()=>{
