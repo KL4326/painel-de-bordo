@@ -72,6 +72,13 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
 #wTxt{font-size:15px;color:var(--dim);flex:1 1 200px}
 #wTxt b{color:var(--ink);font-weight:600}
 #work .btns{margin:0;gap:6px}
+#work .lnk{background:none;border:0;border-bottom:1.5px dashed #777;border-radius:0;color:var(--ink);font:inherit;font-weight:600;min-height:0;padding:10px 2px 1px;margin:-10px -2px 0}
+.lnk:focus-visible{outline:2px solid var(--mint)}
+#tsheet{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;place-items:center;padding:16px}
+#tsheet.on{display:grid}
+#tsheet .card{width:min(360px,100%);display:grid;gap:12px}
+#tsIn{font:600 28px Inter,sans-serif;background:#111;color:var(--ink);border:1px solid #333;border-radius:12px;min-height:56px;padding:0 14px;width:100%;color-scheme:dark}
+#tsErr{color:var(--alert);font-size:14px;min-height:1em}
 #work button{min-height:38px;padding:0 12px;font-size:13px}
 .bar.ex b{background:var(--mint)}
 #next{margin-top:clamp(6px,2vh,16px);font-size:14px;color:var(--dim);background:none;border:0;padding:0;min-height:32px;text-align:left;font-weight:400;max-width:460px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -160,6 +167,12 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
   <div class="sec" id="secTodo"></div><ul class="tl" id="tlTodo"></ul>
   <div class="sec" id="secDone"></div><ul class="tl" id="tlDone"></ul>
 </div></section>
+<div id="tsheet"><form class="card" id="tsForm">
+  <div class="h" style="font-size:22px">Que horas você começou?</div>
+  <input id="tsIn" type="time" required aria-label="Horário de início">
+  <div id="tsErr"></div>
+  <div class="btns" style="margin:0"><button class="p" type="submit">Salvar</button><button type="button" id="tsClose">Cancelar</button></div>
+</form></div>
 <div id="pick"><div class="card">
   <div class="h" style="font-size:22px">O que você terminou?</div>
   <div id="pkList" style="display:grid;gap:8px"></div>
@@ -236,18 +249,27 @@ function focusUI(){
   }
 }
 let flashUntil=0,waterAlert=false;
+$('tsClose').onclick=()=>$('tsheet').classList.remove('on');
+$('tsForm').addEventListener('submit',e=>{e.preventDefault();const [hh,mm]=$('tsIn').value.split(':').map(Number);if(isNaN(hh))return;
+  const t=new Date();t.setHours(hh,mm,0,0);const ts=+t,now=Date.now(),w=W();
+  if(ts>now){$('tsErr').textContent='Esse horário ainda não chegou.';return}
+  if(w.end&&ts>=w.end||w.lunchAt&&ts>=w.lunchAt){$('tsErr').textContent='Tem que ser antes do almoço e do fim do expediente.';return}
+  if(!w.start){w.end=0;w.lunchAt=0;w.lunchMs=0;w.hadLunch=false;setNext(cfg.move)}
+  w.start=ts;saveDay();$('tsheet').classList.remove('on');workUI();bars(new Date())});
 function workUI(){
   const st=wStatus(),w=W(),now=Date.now(),done=workedMs(now),left=plannedMs()-done;
   let txt,btn;
-  if(st==='idle'){txt=`Expediente previsto: ${pad(cfg.start)}:00 às ${pad(cfg.end)}:00`;btn='<button class="p" data-w="start">Iniciar expediente</button>'}
+  if(st==='idle'){const late=new Date().getHours()>=cfg.start;txt=`Expediente previsto: ${pad(cfg.start)}:00 às ${pad(cfg.end)}:00`;btn='<button class="p" data-w="start">'+(late?'Iniciar agora':'Iniciar expediente')+'</button>'+(late?`<button data-w="edit">Comecei mais cedo</button>`:'')}
   else if(st==='working'){const out=now+Math.max(0,left)+(w.lunchMs||w.hadLunch?0:cfg.lunch*60000);
-    txt=left>0?`<b>${hm(done)}</b> trabalhadas · saída prevista <b>${clockOf(out)}</b>`:`<b>${hm(done)}</b> trabalhadas · <b>${hm(-left)} extra</b>`;
+    const since=`Desde <button class="lnk" data-w="edit" aria-label="Ajustar horário de início">${clockOf(w.start)}</button> · `;
+    txt=since+(left>0?`<b>${hm(done)}</b> trabalhadas · saída <b>${clockOf(out)}</b>`:`<b>${hm(done)}</b> trabalhadas · <b>${hm(-left)} extra</b>`);
     btn=(w.hadLunch?'':'<button data-w="lunch">Almoço</button>')+'<button data-w="end">Finalizar</button>'}
   else if(st==='lunch'){txt=`Almoço · <b>${hm(now-w.lunchAt)}</b> de ${cfg.lunch} min`;btn='<button class="p" data-w="back">Voltar do almoço</button>'}
   else{txt=`Expediente encerrado às ${clockOf(w.end)} · <b>${hm(done)}</b> trabalhadas`;btn='<button data-w="resume">Retomar</button>'}
-  $('wTxt').innerHTML=txt;if($('wBtns').dataset.s!==st+!!w.hadLunch){$('wBtns').innerHTML=btn;$('wBtns').dataset.s=st+!!w.hadLunch}
+  if($('wTxt').dataset.t!==txt){$('wTxt').innerHTML=txt;$('wTxt').dataset.t=txt}if($('wBtns').dataset.s!==st+!!w.hadLunch){$('wBtns').innerHTML=btn;$('wBtns').dataset.s=st+!!w.hadLunch}
 }
-$('wBtns').addEventListener('click',e=>{const a=e.target.dataset&&e.target.dataset.w;if(!a)return;const w=W(),now=Date.now();
+$('work').addEventListener('click',e=>{const b=e.target.closest('button');const a=b&&b.dataset.w;if(!a)return;const w=W(),now=Date.now();
+  if(a==='edit'){const d=new Date(w.start||new Date().setHours(cfg.start,0,0,0));$('tsIn').value=pad(d.getHours())+':'+pad(d.getMinutes());$('tsErr').textContent='';$('tsheet').classList.add('on');return}
   if(a==='start'){w.start=now;w.end=0;w.lunchAt=0;w.lunchMs=0;w.hadLunch=false;setNext(cfg.move);day.lastCup=Math.max(day.lastCup,now)}
   if(a==='lunch'){w.lunchAt=now;if(f.phase!=='idle'&&!f.paused){f.paused=true;f.left=Math.max(0,(f.end-now)/1000);store.set('focus',f)}}
   if(a==='back'){w.lunchMs+=now-w.lunchAt;w.lunchAt=0;w.hadLunch=true;setNext(cfg.move);day.lastCup=Math.max(day.lastCup,now)}
