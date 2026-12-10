@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Painel">
 <title>Painel de Bordo</title>
-<meta name="claude:search" content="Painel ambiente para deixar o celular no suporte ao lado do notebook enquanto se trabalha. Mostra relógio grande, ciclo de foco com anel de progresso, lembretes de movimento com exercícios rápidos, botões para iniciar e finalizar o expediente e marcar o almoço, alertas em tela cheia com som e vibração nas pausas, histórico dos dias anteriores com horas e tarefas feitas, backup em texto, contador de água com lembrete de beber, botão para marcar tarefas concluídas durante o foco, uma aba de tarefas com lista para criar, lembrar e marcar como feitas e o progresso do dia, semana e ano. Visual preto com verde-menta, pensado para tela OLED, como um painel de instrumentos ou modo ambiente.">
+<meta name="claude:search" content="Painel ambiente para deixar o celular no suporte ao lado do notebook enquanto se trabalha. Mostra relógio grande, ciclo de foco com anel de progresso, lembretes de movimento com exercícios rápidos, botões para iniciar e finalizar o expediente e marcar o almoço (com correção do horário de saída e volta), alertas em tela cheia com som e vibração nas pausas, histórico dos dias anteriores com horas e tarefas feitas, backup em texto, contador de água com lembrete de beber, botão para marcar tarefas concluídas durante o foco, uma aba de tarefas com lista para criar, lembrar e marcar como feitas e o progresso do dia, semana e ano. Visual preto com verde-menta, pensado para tela OLED, como um painel de instrumentos ou modo ambiente.">
 <style>
 @font-face{font-family:Inter;src:url(fonts/inter.woff2) format("woff2");font-weight:100 900}
 @font-face{font-family:"Space Grotesk";src:url(fonts/grotesk.woff2) format("woff2");font-weight:700}
@@ -92,7 +92,12 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
 #tsheet.on{display:grid}
 #tsheet .card{width:min(360px,100%);display:grid;gap:12px}
 #tsIn{font:600 28px Inter,sans-serif;background:#111;color:var(--ink);border:1px solid #333;border-radius:12px;min-height:56px;padding:0 14px;width:100%;color-scheme:dark}
-#tsErr{color:var(--alert);font-size:14px;min-height:1em}
+#tsErr,#lsErr{color:var(--alert);font-size:14px;min-height:1em}
+#lsheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.85);display:none;place-items:center;padding:16px}
+#lsheet.on{display:grid}
+#lsheet .card{width:min(380px,100%);display:grid;gap:12px}
+#lsheet label{display:grid;gap:6px;font-size:15px;color:var(--dim)}
+#lsheet input{font:600 24px Inter,sans-serif;background:#111;color:var(--ink);border:1px solid #333;border-radius:12px;min-height:54px;padding:0 14px;width:100%;color-scheme:dark}
 #work button{min-height:38px;padding:0 12px;font-size:13px}
 .bar.ex b{background:var(--mint)}
 #next{margin-top:clamp(6px,2vh,16px);font-size:14px;color:var(--dim);background:none;border:0;padding:0;min-height:32px;text-align:left;font-weight:400;max-width:460px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -225,6 +230,14 @@ button.p{background:var(--mint);color:#000;border-color:var(--mint)}
 <div id="al" role="alertdialog" aria-live="assertive" aria-labelledby="alT"><div id="alC">
   <div id="alKind"></div><div id="alT" class="h"></div><div id="alS"></div><div class="btns" id="alB"></div>
 </div></div>
+<div id="lsheet"><form class="card" id="lsForm">
+  <div class="h" style="font-size:22px" id="lsTitle">Corrigir almoço</div>
+  <label id="lsTimes">Saí para o almoço às<input id="lsA" type="time"></label>
+  <label id="lsTimes2">Voltei às<input id="lsB" type="time"></label>
+  <label id="lsMin" class="hide">Quanto tempo durou o almoço? (minutos)<input id="lsM" type="number" min="0" max="300" inputmode="numeric"></label>
+  <div id="lsErr"></div>
+  <div class="btns" style="margin:0"><button class="p" type="submit">Salvar</button><button type="button" id="lsClose">Cancelar</button></div>
+</form></div>
 <div id="tsheet"><form class="card" id="tsForm">
   <div class="h" style="font-size:22px">Que horas você começou?</div>
   <input id="tsIn" type="time" required aria-label="Horário de início">
@@ -329,6 +342,29 @@ function focusUI(){
 }
 let flashUntil=0,waterAlert=false,waterSnooze=0;
 $('tsClose').onclick=()=>$('tsheet').classList.remove('on');
+let lunchSnooze=0,lunchAlerted=false;
+function backFromLunch(ts){const w=W();if(!w.lunchAt)return;w.lunchStart=w.lunchAt;w.lunchEnd=ts;w.lunchMs+=ts-w.lunchAt;w.lunchAt=0;w.hadLunch=true;
+  lunchAlerted=false;dropAl('lunch');setNext(cfg.move);day.lastCup=Math.max(day.lastCup,Date.now());saveDay();workUI();bars(new Date())}
+const hhmm=ts=>{const d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const atToday=v=>{const [h,m]=v.split(':').map(Number);if(isNaN(h))return NaN;const d=new Date();d.setHours(h,m,0,0);return +d};
+function openLunch(){const w=W(),legacy=!w.lunchAt&&w.hadLunch&&!w.lunchStart;
+  $('lsTitle').textContent=w.lunchAt?'Que horas você voltou?':'Corrigir almoço';
+  $('lsTimes').classList.toggle('hide',legacy);$('lsTimes2').classList.toggle('hide',legacy);$('lsMin').classList.toggle('hide',!legacy);
+  if(legacy)$('lsM').value=Math.round(w.lunchMs/60000);
+  else{$('lsA').value=hhmm(w.lunchAt||w.lunchStart);$('lsB').value=w.lunchAt?hhmm(Math.min(Date.now(),w.lunchAt+cfg.lunch*60000)):hhmm(w.lunchEnd)}
+  $('lsErr').textContent='';$('lsheet').classList.add('on')}
+$('lsClose').onclick=()=>$('lsheet').classList.remove('on');
+$('lsForm').addEventListener('submit',e=>{e.preventDefault();const w=W(),err=t=>{$('lsErr').textContent=t};
+  if(!$('lsMin').classList.contains('hide')){const m=+$('lsM').value;if(!(m>=0)){err('Digite os minutos.');return}w.lunchMs=m*60000}
+  else{const A=atToday($('lsA').value),B=atToday($('lsB').value);
+    if(isNaN(A)||isNaN(B)){err('Preencha os dois horários.');return}
+    if(B<=A){err('A volta tem que ser depois da saída.');return}
+    if(B>Date.now()){err('Esse horário ainda não chegou.');return}
+    if(A<w.start){err('O almoço não pode começar antes do expediente.');return}
+    if(w.end&&B>w.end){err('A volta tem que ser antes do fim do expediente.');return}
+    if(w.lunchAt){w.lunchAt=A;$('lsheet').classList.remove('on');backFromLunch(B);return}
+    w.lunchMs+=(B-A)-(w.lunchEnd-w.lunchStart);w.lunchStart=A;w.lunchEnd=B}
+  $('lsheet').classList.remove('on');saveDay();workUI();bars(new Date())});
 $('tsForm').addEventListener('submit',e=>{e.preventDefault();const [hh,mm]=$('tsIn').value.split(':').map(Number);if(isNaN(hh))return;
   const t=new Date();t.setHours(hh,mm,0,0);const ts=+t,now=Date.now(),w=W();
   if(ts>now){$('tsErr').textContent='Esse horário ainda não chegou.';return}
@@ -342,8 +378,9 @@ function workUI(){
   else if(st==='working'){const out=now+Math.max(0,left)+(w.lunchMs||w.hadLunch?0:cfg.lunch*60000);
     const since=`Desde <button class="lnk" data-w="edit" aria-label="Ajustar horário de início">${clockOf(w.start)}</button> · `;
     txt=since+(left>0?`<b>${hm(done)}</b> trabalhadas · saída <b>${clockOf(out)}</b>`:`<b>${hm(done)}</b> trabalhadas · <b>${hm(-left)} extra</b>`);
-    btn=(w.hadLunch?'':'<button data-w="lunch">Almoço</button>')+'<button data-w="end">Finalizar</button>'}
-  else if(st==='lunch'){txt=`Almoço · <b>${hm(now-w.lunchAt)}</b> de ${cfg.lunch} min`;btn='<button class="p" data-w="back">Voltar do almoço</button>'}
+    btn=(w.hadLunch?'<button data-w="fixlunch">Corrigir almoço</button>':'<button data-w="lunch">Almoço</button>')+'<button data-w="end">Finalizar</button>'}
+  else if(st==='lunch'){txt=`Almoço desde <button class="lnk" data-w="fixlunch" aria-label="Corrigir horário do almoço">${clockOf(w.lunchAt)}</button> · <b>${hm(now-w.lunchAt)}</b> de ${cfg.lunch} min`;btn='<button class="p" data-w="back">Voltei agora</button><button data-w="fixlunch">Voltei às…</button>';
+    if(now-w.lunchAt>(cfg.lunch+10)*60000&&now>lunchSnooze&&!lunchAlerted){lunchAlerted=true;alert2({k:'lunch',kind:'Almoço',t:'Já voltou do almoço?',s:`O almoço está marcado há ${hm(now-w.lunchAt)}.`,b:[['Voltei agora',()=>backFromLunch(Date.now())],['Voltei às…',openLunch,'s'],['Ainda não',()=>{lunchSnooze=Date.now()+15*60000;lunchAlerted=false},'s']]})}}
   else{txt=`Expediente encerrado às ${clockOf(w.end)} · <b>${hm(done)}</b> trabalhadas`;btn='<button data-w="resume">Retomar</button>'}
   if($('wTxt').dataset.t!==txt){$('wTxt').innerHTML=txt;$('wTxt').dataset.t=txt}if($('wBtns').dataset.s!==st+!!w.hadLunch){$('wBtns').innerHTML=btn;$('wBtns').dataset.s=st+!!w.hadLunch}
 }
@@ -351,7 +388,8 @@ $('work').addEventListener('click',e=>{const b=e.target.closest('button');const 
   if(a==='edit'){const d=new Date(w.start||new Date().setHours(cfg.start,0,0,0));$('tsIn').value=pad(d.getHours())+':'+pad(d.getMinutes());$('tsErr').textContent='';$('tsheet').classList.add('on');return}
   if(a==='start'){w.start=now;w.end=0;w.lunchAt=0;w.lunchMs=0;w.hadLunch=false;setNext(cfg.move);day.lastCup=Math.max(day.lastCup,now)}
   if(a==='lunch'){w.lunchAt=now;if(f.phase!=='idle'&&!f.paused){f.paused=true;f.left=Math.max(0,(f.end-now)/1000);store.set('focus',f)}}
-  if(a==='back'){w.lunchMs+=now-w.lunchAt;w.lunchAt=0;w.hadLunch=true;setNext(cfg.move);day.lastCup=Math.max(day.lastCup,now)}
+  if(a==='back'){backFromLunch(now);return}
+  if(a==='fixlunch'){openLunch();return}
   if(a==='end'){w.end=now}
   if(a==='resume'){w.lunchMs+=now-w.end;w.end=0}
   saveDay();workUI();bars(new Date())});

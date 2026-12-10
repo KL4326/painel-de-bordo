@@ -1,6 +1,6 @@
 // Guarda o painel no aparelho para abrir sem internet.
 // Ao mudar qualquer arquivo, aumente a versão para os aparelhos baixarem de novo.
-const CACHE = 'painel-v5';
+const CACHE = 'painel-v6';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'fonts/inter.woff2', 'fonts/grotesk.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
